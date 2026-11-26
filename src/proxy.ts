@@ -17,6 +17,7 @@ const isMaintenanceBypass = createRouteMatcher([
   "/api/cron(.*)",
   "/delivery(.*)",
   "/api/delivery(.*)",
+  "/feeds(.*)",
 ]);
 
 export const proxy = clerkMiddleware(async (auth, req) => {
