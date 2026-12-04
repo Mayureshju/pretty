@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatDeliveryDate } from "@/lib/format-delivery-date";
 import SearchInput from "@/components/admin/shared/SearchInput";
 import Pagination from "@/components/admin/shared/Pagination";
 import StatusBadge from "@/components/admin/shared/StatusBadge";
@@ -31,6 +31,7 @@ interface OrderItem {
     status: string;
   };
   status: string;
+  deliverySlot?: string;
   createdAt: string;
 }
 
@@ -169,8 +170,10 @@ export default function OrdersPage() {
             ))}
           </select>
           <div className="flex items-center gap-2">
+            <span className="text-gray-500 text-sm whitespace-nowrap">Delivery</span>
             <input
               type="date"
+              aria-label="Delivery date from"
               value={dateFrom}
               onChange={(e) => {
                 setDateFrom(e.target.value);
@@ -181,6 +184,7 @@ export default function OrdersPage() {
             <span className="text-gray-400 text-sm">to</span>
             <input
               type="date"
+              aria-label="Delivery date to"
               value={dateTo}
               onChange={(e) => {
                 setDateTo(e.target.value);
@@ -217,7 +221,7 @@ export default function OrdersPage() {
                     Customer
                   </th>
                   <th className="text-left px-4 py-3 font-medium text-gray-500">
-                    Date
+                    Delivery Date
                   </th>
                   <th className="text-center px-4 py-3 font-medium text-gray-500">
                     Items
@@ -254,7 +258,7 @@ export default function OrdersPage() {
                       {order.customer.name}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
-                      {format(new Date(order.createdAt), "dd MMM yyyy")}
+                      {formatDeliveryDate(order.deliverySlot) || "—"}
                     </td>
                     <td className="px-4 py-3 text-center text-gray-700">
                       {itemsCount(order.items)}

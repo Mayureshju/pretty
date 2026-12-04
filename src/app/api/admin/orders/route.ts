@@ -36,16 +36,12 @@ export async function GET(request: NextRequest) {
       filter.status = status;
     }
 
+    // deliverySlot is stored as YYYY-MM-DD, so string comparison is a date range.
     if (dateFrom || dateTo) {
-      filter.createdAt = {};
-      if (dateFrom) {
-        (filter.createdAt as Record<string, unknown>).$gte = new Date(dateFrom);
-      }
-      if (dateTo) {
-        const endDate = new Date(dateTo);
-        endDate.setHours(23, 59, 59, 999);
-        (filter.createdAt as Record<string, unknown>).$lte = endDate;
-      }
+      const range: Record<string, string> = {};
+      if (dateFrom) range.$gte = dateFrom;
+      if (dateTo) range.$lte = dateTo;
+      filter.deliverySlot = range;
     }
 
     const [orders, total] = await Promise.all([
