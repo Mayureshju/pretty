@@ -84,6 +84,13 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
     return null;
   };
 
+  // Let long emails wrap after "@" instead of mid-word.
+  const breakableEmail = (email: string) => {
+    const at = email ? email.indexOf("@") : -1;
+    if (at < 0) return email;
+    return <>{email.slice(0, at + 1)}<wbr />{email.slice(at + 1)}</>;
+  };
+
   return (
     <>
       <style>{`
@@ -144,28 +151,28 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
           .item-img { width: 22px !important; height: 22px !important; }
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { font-family: Arial, Helvetica, sans-serif; font-size: 13px; font-weight: bold; color: #000; background: #fff; }
+        html, body { font-family: Arial, Helvetica, sans-serif; font-size: 15px; font-weight: bold; color: #000; background: #fff; }
         .slip-page { max-width: 560px; width: 100%; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; min-height: 100vh; }
         .spacer { flex: 1 1 auto; }
-        .title { font-size: 20px; font-weight: bold; color: #111; margin-bottom: 6px; letter-spacing: 0.5px; }
+        .title { font-size: 22px; font-weight: bold; color: #111; margin-bottom: 6px; letter-spacing: 0.5px; }
         .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .logo { height: 40px; width: auto; object-fit: contain; }
         .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 8px; }
-        .grid-3 h4 { font-size: 14px; font-weight: bold; margin-bottom: 2px; }
-        .grid-3 p { font-size: 13px; line-height: 1.4; color: #000; }
+        .grid-3 h4 { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+        .grid-3 p { font-size: 15px; line-height: 1.4; color: #000; overflow-wrap: anywhere; }
         .divider { border: none; border-top: 1px solid #ccc; margin: 6px 0; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-        th { background: #f5f5f5; padding: 4px 6px; text-align: left; font-size: 12px; font-weight: bold; border-bottom: 1px solid #ddd; }
-        td { padding: 4px 6px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+        th { background: #f5f5f5; padding: 4px 6px; text-align: left; font-size: 13px; font-weight: bold; border-bottom: 1px solid #ddd; }
+        td { padding: 4px 6px; border-bottom: 1px solid #eee; font-size: 15px; vertical-align: middle; }
         .text-center { text-align: center; }
         .nowrap { white-space: nowrap; }
         .item-img { width: 26px; height: 26px; object-fit: cover; border-radius: 3px; }
-        .meta-section { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
+        .meta-section { margin-bottom: 6px; font-size: 15px; line-height: 1.45; }
         .meta-section p { margin-bottom: 2px; }
         .meta-section strong { color: #111; }
-        .card-msg { padding: 3px 0 3px 7px; margin-top: 2px; font-style: italic; font-size: 13px; white-space: pre-wrap; border-left: 2px solid #999; }
-        .florist-note { padding: 3px 0 3px 7px; margin-top: 2px; font-size: 13px; white-space: pre-wrap; border-left: 2px solid #999; }
-        .footer { margin-top: auto; padding-top: 6px; border-top: 1px solid #ccc; font-size: 11px; color: #000; text-align: center; line-height: 1.45; }
+        .card-msg { padding: 3px 0 3px 7px; margin-top: 2px; font-style: italic; font-size: 15px; white-space: pre-wrap; border-left: 2px solid #999; }
+        .florist-note { padding: 3px 0 3px 7px; margin-top: 2px; font-size: 15px; white-space: pre-wrap; border-left: 2px solid #999; }
+        .footer { margin-top: auto; padding-top: 6px; border-top: 1px solid #ccc; font-size: 12px; color: #000; text-align: center; line-height: 1.45; }
         .print-btn { position: fixed; bottom: 20px; right: 20px; padding: 10px 24px; background: #737530; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; z-index: 100; }
         .print-btn:hover { background: #4C4D27; }
       `}</style>
@@ -197,7 +204,7 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
             <p>
               {order.customer.name}<br />
               {order.shipping.city || "Mumbai"}<br />
-              Email: {order.customer.email}<br />
+              Email: {breakableEmail(order.customer.email)}<br />
               Sender Phone: <span className="nowrap">{order.customer.phone ? `+91 ${order.customer.phone}` : "-"}</span>
             </p>
           </div>
@@ -212,7 +219,7 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
             {order.deliverySlot && (
               <p>
                 <strong>Delivery Date:</strong>{" "}
-                {formatDeliveryDate(order.deliverySlot)}
+                <span className="nowrap">{formatDeliveryDate(order.deliverySlot)}</span>
               </p>
             )}
           </div>
