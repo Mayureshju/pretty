@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "verify:editor": "./node_modules/.bin/tsx scripts/verify-plate-roundtrip.ts",
+    "verify:payu": "./node_modules/.bin/tsx scripts/verify-payu.ts",
     "seed:legacy-categories": "node --env-file=.env.local ./node_modules/.bin/tsx scripts/ensure-legacy-categories.ts"
   },
   "dependencies": {

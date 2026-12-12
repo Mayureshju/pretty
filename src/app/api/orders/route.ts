@@ -34,6 +34,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // "|" separates the fields in PayU's payment hash, so it must not be in them.
+    if (`${body.customer.name}${body.customer.email}`.includes("|")) {
+      return Response.json(
+        { error: 'Name and email cannot contain "|"' },
+        { status: 400 }
+      );
+    }
+
     // Reject blocked delivery dates (global + city)
     const slot = typeof body.deliverySlot === "string" ? body.deliverySlot.trim() : "";
     const deliverySlot = slot ? normalizeDeliverySlot(slot) : "";

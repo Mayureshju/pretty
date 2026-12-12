@@ -46,10 +46,10 @@ export function generatePayUHash(params: PayUParams): string {
 /**
  * Verify PayU response hash (reverse hash)
  * Format: salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
+ * PayU puts the additional charges in front when it added any.
  */
 export function verifyPayUResponse(params: Record<string, string>): boolean {
-  const reverseHashString = [
-    MERCHANT_SALT,
+  const signed = [
     params.status,
     "", "", "", "", "",
     params.udf5 || "",
@@ -63,10 +63,61 @@ export function verifyPayUResponse(params: Record<string, string>): boolean {
     params.amount,
     params.txnid,
     params.key,
-  ].join("|");
+  ];
 
-  const expectedHash = crypto.createHash("sha512").update(reverseHashString).digest("hex");
-  return expectedHash === params.hash;
+  // "|" separates the fields, so a value containing it could be re-split to
+  // make a genuine hash vouch for a different order.
+  if (signed.some((value) => value?.includes("|"))) return false;
+
+  const reverseHashString = [MERCHANT_SALT, ...signed].join("|");
+  const additionalCharges =
+    params.additional_charges || params.additionalCharges;
+  const candidates = [reverseHashString];
+  if (additionalCharges) {
+    candidates.push(`${additionalCharges}|${reverseHashString}`);
+  }
+
+  return candidates.some(
+    (candidate) =>
+      crypto.createHash("sha512").update(candidate).digest("hex") === params.hash
+  );
+}
+
+export interface PayUTransaction {
+  mihpayid: string;
+  status: string;
+  transaction_amount: string;
+}
+
+/**
+ * Ask PayU for the real state of a transaction (Verify Payment API).
+ * Returns null when PayU does not know the transaction.
+ */
+export async function fetchPayUTransaction(
+  txnid: string
+): Promise<PayUTransaction | null> {
+  const command = "verify_payment";
+  const host = PAYU_BASE_URL.includes("test.payu.in")
+    ? "https://test.payu.in"
+    : "https://info.payu.in";
+  const hash = crypto
+    .createHash("sha512")
+    .update([MERCHANT_KEY, command, txnid, MERCHANT_SALT].join("|"))
+    .digest("hex");
+
+  const res = await fetch(`${host}/merchant/postservice.php?form=2`, {
+    method: "POST",
+    body: new URLSearchParams({ key: MERCHANT_KEY, command, var1: txnid, hash }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`PayU verify_payment returned ${res.status}`);
+
+  const data = await res.json();
+  if (!data?.transaction_details) {
+    throw new Error(`PayU verify_payment failed: ${data?.msg || "no details"}`);
+  }
+  const txn = data.transaction_details[txnid];
+  return txn && txn.status !== "Not Found" ? txn : null;
 }
 
 /**

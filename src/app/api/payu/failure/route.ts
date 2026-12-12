@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import Order from "@/models/Order";
+import { verifyPayUResponse } from "@/lib/payu";
+import { markPaymentFailed } from "@/lib/order-confirmation";
 import { sendOrderFailedWhatsApp } from "@/lib/whatsapp";
 
 export async function POST(request: NextRequest) {
@@ -8,22 +9,19 @@ export async function POST(request: NextRequest) {
     await connectDB();
 
     const formData = await request.formData();
-    const orderId = formData.get("udf1")?.toString();
+    const params: Record<string, string> = {};
+    formData.forEach((value, key) => {
+      params[key] = value.toString();
+    });
+    const orderId = params.udf1;
 
-    if (orderId) {
-      const failedOrder = await Order.findByIdAndUpdate(
+    // Anyone can post to this URL, so only act on a response PayU signed.
+    if (!verifyPayUResponse(params)) {
+      console.error("[payu] failure callback with invalid hash", orderId);
+    } else if (orderId && params.status === "failure") {
+      const failedOrder = await markPaymentFailed(
         orderId,
-        {
-          "payment.status": "failed",
-          $push: {
-            statusHistory: {
-              status: "failed",
-              timestamp: new Date(),
-              note: "Payment failed or cancelled by user",
-            },
-          },
-        },
-        { new: true }
+        "Payment failed or cancelled by user"
       );
 
       if (failedOrder) {

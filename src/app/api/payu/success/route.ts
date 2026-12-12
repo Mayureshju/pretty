@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import Order from "@/models/Order";
 import { verifyPayUResponse } from "@/lib/payu";
 import { confirmOrderPayment } from "@/lib/order-confirmation";
 
@@ -35,17 +34,9 @@ export async function POST(request: NextRequest) {
         303
       );
     } else {
-      // Payment reported success but hash invalid
-      await Order.findByIdAndUpdate(orderId, {
-        "payment.status": "failed",
-        $push: {
-          statusHistory: {
-            status: "failed",
-            timestamp: new Date(),
-            note: "Payment verification failed",
-          },
-        },
-      });
+      // Not signed by PayU, so it proves nothing either way: leave the order
+      // as it is. A real payment is still confirmed by the webhook.
+      console.error("[payu] success callback not verified", orderId);
 
       return NextResponse.redirect(
         new URL("/checkout/?error=verification_failed", request.url),

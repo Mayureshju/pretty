@@ -1,10 +1,19 @@
 import { NextRequest } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Order from "@/models/Order";
 import { verifyPayUResponse } from "@/lib/payu";
-import { confirmOrderPayment } from "@/lib/order-confirmation";
+import { confirmOrderPayment, markPaymentFailed } from "@/lib/order-confirmation";
 import { sendOrderFailedWhatsApp } from "@/lib/whatsapp";
 
+/**
+ * PayU server-to-server notification. This is what confirms an order when the
+ * customer closes the browser after paying.
+ *
+ * Set the URL in PayU Dashboard > Developers > Webhooks WITH the trailing
+ * slash (/api/payu/webhook/); without it the site answers with a redirect.
+ * PayU retries on anything but HTTP 200.
+ */
 export async function POST(request: NextRequest) {
   try {
     await connectDB();
@@ -22,8 +31,9 @@ export async function POST(request: NextRequest) {
     }
 
     const orderId = params.udf1;
-    if (!orderId) {
-      return Response.json({ error: "Missing order ID" }, { status: 400 });
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      // Genuine PayU payment, but not from this checkout (e.g. a payment link).
+      return Response.json({ status: "ignored" });
     }
 
     if (params.status === "success") {
@@ -38,24 +48,17 @@ export async function POST(request: NextRequest) {
         if (existing) {
           return Response.json({ status: "already_processed" });
         }
-        return Response.json({ error: "Order not found" }, { status: 404 });
+        console.error(
+          `[payu] payment ${params.mihpayid} received for missing order ${orderId}`
+        );
+        return Response.json({ status: "order_not_found" });
       }
 
       return Response.json({ status: "ok", orderNumber: order.orderNumber });
-    } else {
-      const failedOrder = await Order.findByIdAndUpdate(
+    } else if (params.status === "failure") {
+      const failedOrder = await markPaymentFailed(
         orderId,
-        {
-          "payment.status": "failed",
-          $push: {
-            statusHistory: {
-              status: "failed",
-              timestamp: new Date(),
-              note: `Payment failed (webhook): ${params.error_Message || "Unknown"}`,
-            },
-          },
-        },
-        { new: true }
+        `Payment failed (webhook): ${params.error_Message || "Unknown"}`
       );
 
       if (failedOrder) {
@@ -64,6 +67,9 @@ export async function POST(request: NextRequest) {
 
       return Response.json({ status: "failed" });
     }
+
+    // e.g. "pending": the bank has not settled yet, PayU reports again later.
+    return Response.json({ status: "ignored" });
   } catch (err) {
     console.error("PayU webhook error:", err);
     return Response.json({ error: "Server error" }, { status: 500 });

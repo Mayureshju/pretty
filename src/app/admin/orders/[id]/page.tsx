@@ -133,6 +133,7 @@ export default function OrderDetailPage({
   const [statusNote, setStatusNote] = useState("");
   const [updating, setUpdating] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     try {
@@ -180,6 +181,35 @@ export default function OrderDetailPage({
       toast.error("Something went wrong");
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function handleCheckPayment() {
+    setCheckingPayment(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${id}/check-payment`, {
+        method: "POST",
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error || "Could not check the payment");
+      } else if (data.result === "paid") {
+        toast.success("PayU confirmed the payment. Order marked as paid.");
+      } else if (data.result === "already_paid") {
+        toast.success("This order is already paid");
+      } else if (data.result === "amount_mismatch") {
+        toast.error("PayU received a different amount. Check the PayU dashboard.");
+      } else {
+        toast.error(
+          `No successful payment at PayU (status: ${data.payuStatus || "not found"})`
+        );
+      }
+      fetchOrder();
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setCheckingPayment(false);
     }
   }
 
@@ -520,6 +550,19 @@ export default function OrderDetailPage({
                   {formatCurrency(order.pricing.total)}
                 </span>
               </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Payment</span>
+                <StatusBadge status={order.payment.status} size="sm" />
+              </div>
+              {["pending", "failed"].includes(order.payment.status) && (
+                <button
+                  onClick={handleCheckPayment}
+                  disabled={checkingPayment}
+                  className="w-full px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {checkingPayment ? "Checking..." : "Check payment with PayU"}
+                </button>
+              )}
             </div>
           </div>
 
