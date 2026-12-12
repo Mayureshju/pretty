@@ -27,7 +27,6 @@ interface OrderDetail {
   notes?: string;
   deliverySlot?: string;
   floristInstruction?: string;
-  messageOnCard?: string;
   createdAt: string;
 }
 
@@ -158,7 +157,7 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
         .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .logo { height: 40px; width: auto; object-fit: contain; }
         .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 8px; }
-        .grid-3 h4 { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+        .grid-3 h4 { font-size: 16px; font-weight: 900; margin-bottom: 2px; }
         .grid-3 p { font-size: 15px; line-height: 1.4; color: #000; overflow-wrap: anywhere; }
         .divider { border: none; border-top: 1px solid #ccc; margin: 6px 0; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
@@ -170,7 +169,6 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
         .meta-section { margin-bottom: 6px; font-size: 15px; line-height: 1.45; }
         .meta-section p { margin-bottom: 2px; }
         .meta-section strong { color: #111; }
-        .card-msg { padding: 3px 0 3px 7px; margin-top: 2px; font-style: italic; font-size: 15px; white-space: pre-wrap; border-left: 2px solid #999; }
         .florist-note { padding: 3px 0 3px 7px; margin-top: 2px; font-size: 15px; white-space: pre-wrap; border-left: 2px solid #999; }
         .footer { margin-top: auto; padding-top: 6px; border-top: 1px solid #ccc; font-size: 12px; color: #000; text-align: center; line-height: 1.45; }
         .print-btn { position: fixed; bottom: 20px; right: 20px; padding: 10px 24px; background: #737530; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; z-index: 100; }
@@ -267,12 +265,6 @@ export default function PackingSlipPage({ params }: { params: Promise<{ id: stri
             <div style={{ marginTop: 6 }}>
               <strong>Florist Instruction:</strong>
               <div className="florist-note">{order.floristInstruction}</div>
-            </div>
-          )}
-          {order.messageOnCard && (
-            <div style={{ marginTop: 6 }}>
-              <strong>Message on Card:</strong>
-              <div className="card-msg">{order.messageOnCard}</div>
             </div>
           )}
         </div>
