@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/db";
 import Sale, { ISale } from "@/models/Sale";
+import { computeSalePrice } from "@/lib/pricing";
 
 /**
  * Fetch currently active sales (within date range and isActive).
@@ -46,33 +47,13 @@ export function findMatchingSale(
 }
 
 /**
- * Compute the effective price for a product given a sale (supports both discount and hike).
- */
-export function computeSalePrice(
-  regularPrice: number,
-  sale: ISale
-): number {
-  const direction = sale.adjustmentDirection ?? "discount";
-  if (direction === "hike") {
-    if (sale.discountType === "percentage") {
-      return Math.round(regularPrice * (1 + sale.discountValue / 100));
-    }
-    return Math.round(regularPrice + sale.discountValue);
-  }
-  // discount
-  if (sale.discountType === "percentage") {
-    return Math.round(regularPrice * (1 - sale.discountValue / 100));
-  }
-  return Math.max(0, regularPrice - sale.discountValue);
-}
-
-/**
  * Apply active sales to a product and return augmented pricing info.
  */
 export function applyActiveSale(
   product: {
     pricing: { regularPrice: number; salePrice?: number | null; currentPrice: number };
     categories?: ({ _id?: string } | string)[];
+    isAddon?: boolean;
   },
   activeSales: ISale[]
 ): {
@@ -92,7 +73,10 @@ export function applyActiveSale(
     })
     .filter((id): id is string => !!id);
 
-  const sale = findMatchingSale(categoryIds, activeSales);
+  // Add-on cards show the plain price, so campaigns don't apply to add-ons.
+  const sale = product.isAddon
+    ? null
+    : findMatchingSale(categoryIds, activeSales);
 
   if (!sale) {
     const effectivePrice = product.pricing.currentPrice;

@@ -2,7 +2,8 @@ import type { IProductVariant } from "@/models/Product";
 import type { ISale } from "@/models/Sale";
 import { htmlToPlainText } from "@/lib/plate-html";
 import { getSiteBaseUrl } from "@/lib/review-links";
-import { computeSalePrice, findMatchingSale } from "@/lib/sale-utils";
+import { computeSalePrice } from "@/lib/pricing";
+import { findMatchingSale } from "@/lib/sale-utils";
 
 const TITLE_MAX = 150;
 const DESCRIPTION_MAX = 5000;

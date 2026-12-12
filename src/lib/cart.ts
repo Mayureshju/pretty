@@ -83,6 +83,22 @@ export function updateCartQuantity(
   return cart;
 }
 
+/** Replace saved prices with the current ones from the server. */
+export function updateCartPrices(
+  prices: { productId: string; variant?: string; price: number }[]
+): CartItem[] {
+  const cart = getCart().map((item) => {
+    const current = prices.find(
+      (p) =>
+        p.productId === item.productId &&
+        (p.variant || "") === (item.variant || "")
+    );
+    return current ? { ...item, price: current.price } : item;
+  });
+  saveCart(cart);
+  return cart;
+}
+
 export function clearCart(): CartItem[] {
   saveCart([]);
   return [];

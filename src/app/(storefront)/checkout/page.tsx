@@ -6,7 +6,8 @@ import Image from "next/image";
 import { useUser } from "@clerk/nextjs";
 import toast, { Toaster } from "react-hot-toast";
 import gsap from "gsap";
-import { getCart, CartItem } from "@/lib/cart";
+import { getCart, updateCartPrices, CartItem } from "@/lib/cart";
+import type { OrderQuote } from "@/lib/order-pricing";
 import { getSavedDelivery } from "@/lib/delivery-store";
 
 /* ── Delivery API response shape ── */
@@ -423,6 +424,16 @@ function CheckoutInner() {
     return Object.keys(errs).length === 0;
   };
 
+  /* ── Show the prices the server calculated ── */
+  const applyQuote = (quote: OrderQuote) => {
+    setCartItems(updateCartPrices(quote.items));
+    setDeliveryInfo((info) => info && { ...info, ...quote.delivery });
+    setDiscount(quote.discount);
+    setCouponCode(quote.couponCode);
+    setCouponApplied(!!quote.couponCode);
+    setCouponMessage("");
+  };
+
   /* ── Handle Pay Now ── */
   const handlePayNow = async () => {
     if (!validate()) {
@@ -466,6 +477,8 @@ function CheckoutInner() {
 
       if (!res.ok) {
         const data = await res.json();
+        // Prices changed since the cart was filled: show the new total first.
+        if (res.status === 409 && data.quote) applyQuote(data.quote);
         throw new Error(data.error || "Failed to create order");
       }
 

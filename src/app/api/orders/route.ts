@@ -6,7 +6,7 @@ import Order from "@/models/Order";
 import DeliveryCity from "@/models/DeliveryCity";
 import GlobalSettings from "@/models/GlobalSettings";
 import { generateTxnId, getPayUFormData } from "@/lib/payu";
-import { validateCoupon } from "@/lib/coupon-validation";
+import { OrderPricingError, priceOrder } from "@/lib/order-pricing";
 import { normalizeDeliverySlot } from "@/lib/format-delivery-date";
 
 function toDateKey(d: Date | string): string {
@@ -27,7 +27,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     // Validate required fields
-    if (!body.customer?.name || !body.customer?.email || !body.items?.length) {
+    if (
+      !body.customer?.name ||
+      !body.customer?.email ||
+      !Array.isArray(body.items) ||
+      !body.items.length
+    ) {
       return Response.json(
         { error: "Missing required fields" },
         { status: 400 }
@@ -70,26 +75,33 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Calculate totals
-    const subtotal = body.items.reduce(
-      (sum: number, item: { price: number; quantity: number }) =>
-        sum + item.price * item.quantity,
-      0
-    );
-    const deliveryCharge = body.deliveryCharge || 0;
+    // Price the order from our own data; never trust amounts from the browser.
+    const quote = await priceOrder({
+      items: body.items,
+      pincode: body.shipping?.pincode,
+      couponCode: body.couponCode,
+    });
 
-    // Server-side coupon validation (never trust client discount)
-    let discount = 0;
-    let couponCode = "";
-    if (body.couponCode) {
-      const couponResult = await validateCoupon(body.couponCode, subtotal);
-      if (couponResult.valid) {
-        discount = couponResult.discount;
-        couponCode = couponResult.couponCode || body.couponCode.toUpperCase();
-      }
+    // Charge only what the customer saw. Prices can change while a product sits
+    // in a cart, so return the new ones and let the customer decide again.
+    const shownTotal =
+      body.items.reduce(
+        (sum: number, item: { price: number; quantity: number }) =>
+          sum + item.price * item.quantity,
+        0
+      ) +
+      (body.deliveryCharge || 0) -
+      (body.discount || 0);
+    if (!(Math.abs(shownTotal - quote.total) < 0.01)) {
+      return Response.json(
+        {
+          error:
+            "Your order total has changed. Please check the new total and pay again.",
+          quote,
+        },
+        { status: 409 }
+      );
     }
-
-    const total = subtotal + deliveryCharge - discount;
 
     // Generate transaction ID
     const txnid = generateTxnId();
@@ -102,24 +114,14 @@ export async function POST(request: NextRequest) {
         phone: body.customer.phone || "",
         clerkId,
       },
-      items: body.items.map(
-        (item: {
-          productId?: string;
-          name: string;
-          variant?: string;
-          quantity: number;
-          price: number;
-        }) => ({
-          ...(item.productId && mongoose.Types.ObjectId.isValid(item.productId)
-            ? { product: new mongoose.Types.ObjectId(item.productId) }
-            : {}),
-          productName: item.name,
-          variant: item.variant || "",
-          quantity: item.quantity,
-          price: item.price,
-          total: item.price * item.quantity,
-        })
-      ),
+      items: quote.items.map((item) => ({
+        product: new mongoose.Types.ObjectId(item.productId),
+        productName: item.name,
+        variant: item.variant,
+        quantity: item.quantity,
+        price: item.price,
+        total: item.total,
+      })),
       shipping: {
         address: body.shipping?.address,
         city: body.shipping?.city,
@@ -129,17 +131,17 @@ export async function POST(request: NextRequest) {
         receiverName: body.shipping?.receiverName?.trim() || "",
         receiverPhone: body.shipping?.receiverPhone?.trim() || "",
       },
-      deliveryCharge,
+      deliveryCharge: quote.deliveryCharge,
       deliverySlot,
       floristInstruction: (body.floristInstruction?.trim() || "").slice(0, 250),
       messageOnCard: (body.messageOnCard?.trim() || "").slice(0, 500),
       pricing: {
-        subtotal,
-        discount,
-        couponCode,
+        subtotal: quote.subtotal,
+        discount: quote.discount,
+        couponCode: quote.couponCode,
         tax: 0,
-        shipping: deliveryCharge,
-        total,
+        shipping: quote.deliveryCharge,
+        total: quote.total,
       },
       payment: {
         method: "PayU",
@@ -161,7 +163,7 @@ export async function POST(request: NextRequest) {
     // Generate PayU form data
     const payuData = getPayUFormData({
       txnid,
-      amount: total.toFixed(2),
+      amount: quote.total.toFixed(2),
       productinfo: `Pretty Petals Order`,
       firstname: body.customer.name.split(" ")[0],
       email: body.customer.email,
@@ -175,6 +177,9 @@ export async function POST(request: NextRequest) {
       payuData,
     });
   } catch (err) {
+    if (err instanceof OrderPricingError) {
+      return Response.json({ error: err.message }, { status: 400 });
+    }
     console.error("POST /api/orders error:", err);
     return Response.json(
       { error: "Failed to create order" },

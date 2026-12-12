@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import { addToCart } from "@/lib/cart";
+import { applyCampaign, effectiveVariantPrice } from "@/lib/pricing";
 import { saveDeliveryInfo, updateSelectedDate } from "@/lib/delivery-store";
 import { isInWishlist, toggleWishlist as toggleWishlistLib } from "@/lib/wishlist";
 import ProductReviews from "@/components/ProductReviews";
@@ -110,16 +111,6 @@ interface SaleInfo {
   adjustmentDirection?: "discount" | "hike";
 }
 
-function applyVariantSale(basePrice: number, sale: SaleInfo): number {
-  if (!sale.discountType || sale.discountValue == null) return basePrice;
-  if (sale.adjustmentDirection === "hike") {
-    if (sale.discountType === "percentage") return Math.round(basePrice * (1 + sale.discountValue / 100));
-    return Math.round(basePrice + sale.discountValue);
-  }
-  if (sale.discountType === "percentage") return Math.round(basePrice * (1 - sale.discountValue / 100));
-  return Math.max(0, basePrice - sale.discountValue);
-}
-
 interface ProductDetailProps {
   product: ProductData;
   similarProducts: SimilarProduct[];
@@ -131,10 +122,6 @@ const trustBadges = [
   { icon: "pin", label: "20000+", sub: "Pincodes Covered" },
   { icon: "truck", label: "620+ Cities Enjoying", sub: "same-day delivery" },
 ];
-
-function effectiveVariantPrice(v: ProductVariant): number {
-  return v.salePrice != null && v.salePrice > 0 ? v.salePrice : v.price;
-}
 
 export default function ProductDetail({ product, similarProducts, saleInfo }: ProductDetailProps) {
   const router = useRouter();
@@ -443,7 +430,7 @@ export default function ProductDetail({ product, similarProducts, saleInfo }: Pr
     if (variantsSorted.length > 0) {
       const v = variantsSorted[activeVariant];
       const basePrice = effectiveVariantPrice(v);
-      return saleInfo?.hasSale ? applyVariantSale(basePrice, saleInfo) : basePrice;
+      return saleInfo?.hasSale ? applyCampaign(basePrice, saleInfo) : basePrice;
     }
     return saleInfo?.hasSale ? saleInfo.effectivePrice : product.pricing.currentPrice;
   })();
@@ -452,7 +439,7 @@ export default function ProductDetail({ product, similarProducts, saleInfo }: Pr
     if (variantsSorted.length > 0 && saleInfo?.hasSale) {
       const v = variantsSorted[activeVariant];
       const basePrice = effectiveVariantPrice(v);
-      const adjusted = applyVariantSale(basePrice, saleInfo);
+      const adjusted = applyCampaign(basePrice, saleInfo);
       return Math.round(((basePrice - adjusted) / basePrice) * 100);
     }
     if (saleInfo?.hasSale) return saleInfo.discountPercent;
@@ -642,7 +629,7 @@ export default function ProductDetail({ product, similarProducts, saleInfo }: Pr
                       )}
                       <div className="p-2">
                         <p className="text-xs font-medium text-[#1C2120]">{v.label}</p>
-                        <p className="text-xs font-bold text-[#1C2120]">&#8377; {(saleInfo?.hasSale ? applyVariantSale(effectiveVariantPrice(v), saleInfo) : effectiveVariantPrice(v)).toLocaleString()}</p>
+                        <p className="text-xs font-bold text-[#1C2120]">&#8377; {(saleInfo?.hasSale ? applyCampaign(effectiveVariantPrice(v), saleInfo) : effectiveVariantPrice(v)).toLocaleString()}</p>
                       </div>
                     </button>
                   ))}
